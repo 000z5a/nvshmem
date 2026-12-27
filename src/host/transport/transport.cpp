@@ -300,26 +300,27 @@ int nvshmemi_transport_init(nvshmemi_state_t *state) {
 
 #ifdef NVSHMEM_IBGDA_SUPPORT
     if (nvshmemi_options.IB_ENABLE_IBGDA) {
-        status = snprintf(transport_object_file, transport_object_file_len,
-                          "nvshmem_transport_ibgda.so.%d", NVSHMEM_TRANSPORT_PLUGIN_MAJOR_VERSION);
-        if (status < 0 || status > transport_object_file_len) {
-            WARN("Unable to open the %s transport. %s\n", transport_object_file, dlerror());
-            goto out;
-        }
+        snprintf(transport_object_file, transport_object_file_len, "nvshmem_transport_ibgda.so.%d",
+                 NVSHMEM_TRANSPORT_PLUGIN_MAJOR_VERSION);
+
         transport_lib_IBGDA = dlopen(transport_object_file, RTLD_NOW);
         if (transport_lib_IBGDA == NULL) {
             WARN("Unable to open the %s transport. %s\n", transport_object_file, dlerror());
-            goto out;
         }
+    } else {
+        INFO(NVSHMEM_INIT, "IBGDA Disabled by the environment.");
+    }
 
+    if (nvshmemi_options.IB_ENABLE_IBGDA && transport_lib_IBGDA) {
         init_fn = (nvshmemi_transport_init_fn)dlsym(transport_lib_IBGDA, "nvshmemt_init");
         if (!init_fn) {
             dlclose(transport_lib_IBGDA);
             transport_lib_IBGDA = NULL;
             WARN("Unable to get info from %s transport.\n", transport_object_file);
-            goto out;
         }
+    }
 
+    if (nvshmemi_options.IB_ENABLE_IBGDA && transport_lib_IBGDA) {
         status = nvshmemi_local_mem_cache_init(&tmp_cache_ptr);
         NVSHMEMI_NZ_ERROR_JMP(status, NVSHMEMI_INTERNAL_ERROR, out,
                               "Unable to allocate transport mem cache.\n");
@@ -360,8 +361,6 @@ int nvshmemi_transport_init(nvshmemi_state_t *state) {
             transport_lib_IBGDA = NULL;
             status = 0;
         }
-    } else {
-        INFO(NVSHMEM_INIT, "IBGDA Disabled by the environment.");
     }
 #endif
 
